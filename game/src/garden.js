@@ -2,9 +2,11 @@
 // One job: the simulation. Drawing lives in render.js.
 
 import {
-  CROPS, CROP_ORDER, DAY_SECONDS, DRY_RATE, LAYOUT, NIGHT_GROW_MOISTURE,
-  NIGHT_GROWTH, RAIN_CHANCE, START_COINS, TOTAL_DAYS, WATER_AMOUNT,
-  WEED_EVERY, seasonBonus, seasonForDay,
+  COMBO_BONUS, COMBO_WINDOW, CROPS, CROP_ORDER, DAY_SECONDS, DRY_RATE,
+  FERTILISER_BOOST, FERTILISER_PRICE, LAYOUT, NIGHT_GROW_MOISTURE,
+  NIGHT_GROWTH, PERFECT_MOISTURE, PERFECT_MULTIPLIER, RAIN_CHANCE,
+  START_COINS, TOTAL_DAYS, WATER_AMOUNT, WEED_EVERY,
+  seasonBonus, seasonForDay,
 } from './config.js';
 import { mulberry32, range } from './random.js';
 import { sfx } from './audio.js';
@@ -17,16 +19,28 @@ export function createGarden(seed = 7) {
   for (let i = 0; i < LAYOUT.rows * LAYOUT.cols; i++) {
     plots.push({ crop: null, progress: 0, moisture: 55, weed: false });
   }
+  // The whole season's weather is rolled up front, so the HUD can show a
+  // genuine 7-day forecast instead of guessing.
+  const forecast = [];
+  for (let d = 1; d <= TOTAL_DAYS; d++) {
+    forecast[d] = rng() < RAIN_CHANCE ? 'rain' : 'sunny';
+  }
   return {
     rng,
     mode: 'title', // title | playing | summary
     day: 1,
     dayTime: 0,
     weather: 'sunny',
+    forecast,
     coins: START_COINS,
     earned: 0,
     harvests: 0,
     planted: 0,
+    fertiliser: 0,
+    perfect: 0,
+    combo: 0,
+    bestCombo: 0,
+    lastHarvestT: -99,
     seeds: { radish: 2, tomato: 1, sunflower: 0, pumpkin: 0 },
     plots,
     tool: 'radish',
@@ -42,6 +56,14 @@ export function createGarden(seed = 7) {
       { x: 300, y: 300, t: 0, s: 1 },
       { x: 900, y: 420, t: 2.4, s: 1.3 },
     ],
+    // Two butterflies: they wander the garden and land on ripe sunflowers.
+    // flower = plot index they sit on, or -1 while flying.
+    butterflies: [
+      { x: 420, y: 300, t: 0, s: 1, flower: -1, retarget: 4 },
+      { x: 950, y: 380, t: 2.5, s: 0.85, flower: -1, retarget: 7 },
+    ],
+    // The garden cat, napping on the grass strip left of the beds.
+    cat: { x: 74, y: 662 },
     message: '',
     messageT: 0,
     best: 0,
@@ -123,6 +145,38 @@ export function buySeed(g, key) {
   return true;
 }
 
+export function buyFertiliser(g) {
+  if (g.coins < FERTILISER_PRICE) {
+    toast(g, `Need ${FERTILISER_PRICE} coins for a bag of fertiliser.`);
+    sfx.error();
+    return false;
+  }
+  g.coins -= FERTILISER_PRICE;
+  g.fertiliser += 1;
+  g.tool = 'fertiliser';
+  sfx.buy();
+  return true;
+}
+
+/** Feed one growing crop: an instant growth boost, one bag per crop. */
+export function fertilise(g, i) {
+  const plot = g.plots[i];
+  if (!plot.crop) { toast(g, 'Nothing growing here to feed.'); sfx.error(); return false; }
+  if (plot.progress >= 1) { toast(g, 'Already ripe — feed a growing crop.'); sfx.error(); return false; }
+  if (g.fertiliser <= 0) {
+    toast(g, 'No fertiliser — buy a bag below.');
+    sfx.error();
+    return false;
+  }
+  g.fertiliser -= 1;
+  plot.progress = Math.min(1, plot.progress + FERTILISER_BOOST);
+  const r = plotRect(i);
+  burst(g, r.x + r.w / 2, r.y + r.h / 2, '#ffd94d', 12, 90);
+  floatText(g, r.x + r.w / 2, r.y + 10, 'Fed! +40%', '#2f8f3a');
+  sfx.plant();
+  return true;
+}
+
 export function plant(g, i) {
   const plot = g.plots[i];
   const key = g.tool;
@@ -168,13 +222,28 @@ export function harvest(g, i) {
   const plot = g.plots[i];
   if (!isMature(plot)) return false;
   const key = plot.crop;
-  const value = cropValue(g, key);
+  let value = cropValue(g, key);
+  // A crop harvested while its bed is still well watered is Perfect: ★ 1.5x.
+  const isPerfect = plot.moisture >= PERFECT_MOISTURE;
+  if (isPerfect) {
+    value = Math.round(value * PERFECT_MULTIPLIER);
+    g.perfect += 1;
+  }
+  // Quick successive picks build a combo: +2 coins per step.
+  if (g.time - g.lastHarvestT <= COMBO_WINDOW) g.combo += 1;
+  else g.combo = 1;
+  g.lastHarvestT = g.time;
+  g.bestCombo = Math.max(g.bestCombo, g.combo);
+  if (g.combo > 1) value += (g.combo - 1) * COMBO_BONUS;
   g.coins += value;
   g.earned += value;
   g.harvests += 1;
   const r = plotRect(i);
   burst(g, r.x + r.w / 2, r.y + r.h / 2, '#ffd94d', 14, 110);
-  floatText(g, r.x + r.w / 2, r.y + 10, `+${value}`, '#b8860b');
+  if (isPerfect && g.combo > 1) floatText(g, r.x + r.w / 2, r.y + 10, `★ Perfect +${value} · combo ×${g.combo}`, '#b8860b');
+  else if (isPerfect) floatText(g, r.x + r.w / 2, r.y + 10, `★ Perfect +${value}`, '#b8860b');
+  else if (g.combo > 1) floatText(g, r.x + r.w / 2, r.y + 10, `+${value} · combo ×${g.combo}`, '#b8860b');
+  else floatText(g, r.x + r.w / 2, r.y + 10, `+${value}`, '#b8860b');
   plot.crop = null;
   plot.progress = 0;
   plot.moisture = Math.max(plot.moisture, 35);
@@ -197,6 +266,7 @@ export function clearWeed(g, i) {
 export function applyTool(g, i) {
   const tool = g.tool;
   if (tool === 'water') return water(g, i);
+  if (tool === 'fertiliser') return fertilise(g, i);
   if (tool === 'harvest') {
     if (!isMature(g.plots[i])) {
       toast(g, 'Not ripe yet — water it and wait.');
@@ -219,7 +289,8 @@ export function applyTool(g, i) {
 }
 
 function rollWeather(g) {
-  g.weather = g.rng() < RAIN_CHANCE ? 'rain' : 'sunny';
+  // Weather comes from the forecast rolled at garden creation.
+  g.weather = g.forecast[g.day] || 'sunny';
   if (g.weather === 'rain') {
     for (const p of g.plots) p.moisture = 100;
     sfx.rain();
@@ -234,6 +305,7 @@ function endDay(g) {
     }
     p.moisture = Math.max(0, p.moisture - 20);
   }
+  g.combo = 0;
   g.day += 1;
   g.dayTime = 0;
   if (g.day > TOTAL_DAYS) {
@@ -282,6 +354,60 @@ export function update(g, dt) {
     b.x += Math.sin(b.t * 0.9) * 22 * dt;
     b.y += Math.cos(b.t * 1.3) * 14 * dt;
   }
+
+  // Butterflies: wander, then fly to a ripe sunflower and rest on it.
+  for (const bf of g.butterflies) {
+    bf.t += dt;
+    bf.retarget -= dt;
+    if (bf.flower >= 0) {
+      const p = g.plots[bf.flower];
+      if (!p || p.crop !== 'sunflower' || p.progress < 1) {
+        bf.flower = -1; // flower picked or gone — take off again
+        bf.retarget = 1.5;
+      }
+    }
+    if (bf.flower < 0 && bf.retarget <= 0) {
+      bf.retarget = 6 + g.rng() * 4;
+      // Prefer a ripe sunflower; otherwise a random spot over the beds.
+      const ripe = g.plots
+        .map((p, i) => (p.crop === 'sunflower' && p.progress >= 1 ? i : -1))
+        .filter((i) => i >= 0);
+      if (ripe.length > 0 && g.rng() < 0.7) {
+        bf.flower = ripe[Math.floor(g.rng() * ripe.length)];
+        bf.tx = undefined;
+        bf.ty = undefined;
+      } else {
+        bf.tx = 200 + g.rng() * 880;
+        bf.ty = 180 + g.rng() * 380;
+      }
+    }
+    // Target: the flower head while it has one, else its wander point.
+    let tx = bf.tx;
+    let ty = bf.ty;
+    if (bf.flower >= 0) {
+      const r = plotRect(bf.flower);
+      tx = r.x + r.w / 2 + 2;
+      ty = r.y + r.h - 76;
+    }
+    if (tx === undefined) { tx = bf.x; ty = bf.y; }
+    const dx = tx - bf.x;
+    const dy = ty - bf.y;
+    const d = Math.hypot(dx, dy);
+    if (d > 6) {
+      const v = Math.min(52, d * 1.5);
+      bf.x += (dx / d) * v * dt;
+      bf.y += (dy / d) * v * dt;
+    } else if (bf.flower < 0) {
+      // Hover in place with a lazy bob while it decides.
+      bf.x += Math.sin(bf.t * 1.7) * 10 * dt;
+      bf.y += Math.cos(bf.t * 2.3) * 8 * dt;
+      if (bf.tx !== undefined && g.rng() < dt * 0.25) bf.retarget = 0.1;
+    }
+    // else: landed — it sits still on the flower (wings keep fluttering).
+  }
+
+  // A combo fades if no harvest follows within the window.
+  if (g.combo > 0 && g.time - g.lastHarvestT > COMBO_WINDOW) g.combo = 0;
 
   // Particles and floating texts always animate.
   for (const p of g.particles) {

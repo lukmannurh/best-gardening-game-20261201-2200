@@ -3,7 +3,7 @@
 
 import { FIELD, LAYOUT, TOTAL_DAYS } from './config.js';
 import {
-  applyTool, buySeed, createGarden, plotAt, restart, startDay, update,
+  applyTool, buyFertiliser, buySeed, createGarden, plotAt, restart, startDay, update,
 } from './garden.js';
 import { createInput, takeClick, takeKey } from './input.js';
 import { render } from './render.js';
@@ -48,7 +48,7 @@ function seedButtonAt(x, y) {
 }
 
 function toolButtonAt(x, y) {
-  const tools = ['water', 'harvest', 'shovel'];
+  const tools = ['water', 'harvest', 'shovel', 'fertiliser'];
   let bx = 24 + 4 * 158;
   for (const tool of tools) {
     if (x >= bx && x < bx + 108 && y >= LAYOUT.toolbarY + 12 && y < LAYOUT.toolbarY + 84) {
@@ -92,6 +92,17 @@ function handleClick(p) {
     }
     const tool = toolButtonAt(p.x, p.y);
     if (tool) {
+      if (tool === 'fertiliser') {
+        // Same pattern as seeds: select what you own, buy when you are out.
+        if (g.tool === 'fertiliser' && g.fertiliser > 0) { sfx.click(); return; }
+        if (g.fertiliser > 0 && g.tool !== 'fertiliser') {
+          g.tool = 'fertiliser';
+          sfx.click();
+          return;
+        }
+        buyFertiliser(g);
+        return;
+      }
       g.tool = tool;
       sfx.click();
       return;
@@ -127,6 +138,12 @@ function handleKeys() {
   if (takeKey(input, 'w') && g.mode === 'playing') { g.tool = 'water'; sfx.click(); }
   if (takeKey(input, 'h') && g.mode === 'playing') { g.tool = 'harvest'; sfx.click(); }
   if (takeKey(input, 'x') && g.mode === 'playing') { g.tool = 'shovel'; sfx.click(); }
+  if (takeKey(input, 'f') && g.mode === 'playing') {
+    if (g.tool === 'fertiliser' && g.fertiliser > 0) { /* already selected */ }
+    else if (g.fertiliser > 0) g.tool = 'fertiliser';
+    else buyFertiliser(g);
+    sfx.click();
+  }
   if (takeKey(input, 'm')) toggleMute();
   if (takeKey(input, ' ') && g.mode === 'playing') { g.dayTime = 999; sfx.day(); }
   if (takeKey(input, 'enter') && g.mode === 'title') { startDay(g); sfx.day(); }

@@ -69,6 +69,10 @@ export function stageShot(shot, seed = 7) {
     plant(13, 'pumpkin', 0.2, 15);
     plant(14, 'radish', 0.6, 48);
     g.plots[19].weed = true;
+    // A butterfly rests on the ripe sunflower at plot 7; one drifts nearby.
+    g.butterflies[0] = { x: 399, y: 248, t: 1.1, s: 1, flower: 7, retarget: 6 };
+    g.butterflies[1] = { x: 700, y: 300, t: 2.2, s: 0.85, flower: -1, retarget: 6 };
+    g.fertiliser = 1;
     g.tool = 'harvest';
     g.message = '';
     g.messageT = 0;
@@ -106,6 +110,10 @@ export function stageShot(shot, seed = 7) {
     plant(18, 'radish', 0.75, 48);
     plant(19, 'sunflower', 0.55, 72);
     plant(20, 'pumpkin', 0.3, 78);
+    // A butterfly rests on the ripe sunflower at plot 2; one drifts by plot 12.
+    g.butterflies[0] = { x: 561, y: 116, t: 0.6, s: 1, flower: 2, retarget: 6 };
+    g.butterflies[1] = { x: 300, y: 400, t: 2.8, s: 0.85, flower: -1, retarget: 6 };
+    g.fertiliser = 2;
     g.tool = 'water';
     g.message = '';
     g.messageT = 0;
@@ -120,6 +128,8 @@ export function stageShot(shot, seed = 7) {
     g.mode = 'summary';
     g.earned = 486;
     g.harvests = 34;
+    g.perfect = 12;
+    g.bestCombo = 5;
     g.planted = 41;
     g.coins = 96;
     g.rating = 'Master Gardener';

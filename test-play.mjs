@@ -92,7 +92,11 @@ async function click(ws, x, y) {
 }
 
 async function key(ws, k, code, keyCode) {
+  // Hold the key down long enough for at least one game frame to see it:
+  // back-to-back down/up can both land between frames on slow software
+  // rendering and the press is lost.
   await send(ws, 'Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: keyCode });
+  await sleep(200);
   await send(ws, 'Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: keyCode });
   await sleep(120);
 }
@@ -131,6 +135,11 @@ async function main() {
       await sleep(300);
       results.mode1 = await evalJs(ws, 'window.__garden.mode');
       results.day1 = await evalJs(ws, 'window.__garden.day');
+      // v2 state: forecast pre-rolled, butterflies + cat present.
+      results.forecastLen = await evalJs(ws, 'window.__garden.forecast.length');
+      results.weatherIsForecast = await evalJs(ws, 'window.__garden.weather === window.__garden.forecast[window.__garden.day]');
+      results.butterflies = await evalJs(ws, 'window.__garden.butterflies.length');
+      results.catX = await evalJs(ws, 'window.__garden.cat.x');
       // Buy + plant a radish in plot 0 (seed button ~x=98, plot 0 centre ~235,151).
       await click(ws, 98, 740); // select radish (owns 2 already -> selects)
       await click(ws, 235, 151);
@@ -154,11 +163,54 @@ async function main() {
       results.coinsBeforeHarvest = coinsBefore;
       results.coinsAfterHarvest = await evalJs(ws, 'window.__garden.coins');
       results.harvests = await evalJs(ws, 'window.__garden.harvests');
+      // --- v2: fertiliser ---
+      // Feed button ~x=1064: buy one bag (coins 48 -> 42), then replant plot 0.
+      await click(ws, 1064, 740);
+      results.fertiliserAfterBuy = await evalJs(ws, 'window.__garden.fertiliser');
+      results.coinsAfterFeedBuy = await evalJs(ws, 'window.__garden.coins');
+      results.toolAfterFeedBuy = await evalJs(ws, 'window.__garden.tool');
+      await click(ws, 98, 740); // select radish again (1 seed left)
+      await click(ws, 235, 151); // plant plot 0 again
+      await key(ws, 'f', 'KeyF', 70); // select fertiliser
+      await click(ws, 235, 151); // feed it: progress 0 -> 0.4
+      results.progressAfterFeed = await evalJs(ws, 'window.__garden.plots[0].progress');
+      results.fertiliserAfterFeed = await evalJs(ws, 'window.__garden.fertiliser');
+      // --- v2: Perfect harvest (moisture >= 70) + combo ---
+      // Reset the combo clock so the Perfect value is exact: 9 x2 Spring x1.5 = 27.
+      await evalJs(ws, 'window.__garden.lastHarvestT = -99');
+      await evalJs(ws, 'window.__garden.plots[0].progress = 1; window.__garden.plots[0].moisture = 80');
+      await key(ws, 'h', 'KeyH', 72);
+      await click(ws, 235, 151);
+      results.coinsAfterPerfect = await evalJs(ws, 'window.__garden.coins');
+      results.perfectCount = await evalJs(ws, 'window.__garden.perfect');
+      results.comboAfterPerfect = await evalJs(ws, 'window.__garden.combo');
+      // Two more ripe plots right away: combo 2 (+29) then combo 3 (+31).
+      await evalJs(ws, `window.__garden.plots[1].crop = 'radish'; window.__garden.plots[1].progress = 1; window.__garden.plots[1].moisture = 80`);
+      await click(ws, 397, 151);
+      results.coinsAfterCombo2 = await evalJs(ws, 'window.__garden.coins');
+      results.comboAfter2 = await evalJs(ws, 'window.__garden.combo');
+      await evalJs(ws, `window.__garden.plots[2].crop = 'radish'; window.__garden.plots[2].progress = 1; window.__garden.plots[2].moisture = 80`);
+      await click(ws, 559, 151);
+      results.coinsAfterCombo3 = await evalJs(ws, 'window.__garden.coins');
+      results.comboAfter3 = await evalJs(ws, 'window.__garden.combo');
+      results.bestCombo = await evalJs(ws, 'window.__garden.bestCombo');
+      // --- v2: dusk tint + sinking sun render without errors ---
+      await evalJs(ws, 'window.__garden.dayTime = 70');
+      await sleep(400);
       // End the day.
       await click(ws, 1193, 740);
       await sleep(400);
       results.dayAfterEnd = await evalJs(ws, 'window.__garden.day');
       results.modeAfterEnd = await evalJs(ws, 'window.__garden.mode');
+      // --- v2: summary + restart (R) ---
+      await evalJs(ws, 'window.__garden.day = 21; window.__garden.dayTime = 999');
+      await sleep(400);
+      results.modeSummary = await evalJs(ws, 'window.__garden.mode');
+      results.ratingSummary = await evalJs(ws, 'window.__garden.rating');
+      await key(ws, 'r', 'KeyR', 82);
+      await sleep(300);
+      results.modeAfterRestart = await evalJs(ws, 'window.__garden.mode');
+      results.dayAfterRestart = await evalJs(ws, 'window.__garden.day');
       // Restart check on summary is covered by shots; verify no errors so far.
       ws.close();
     }

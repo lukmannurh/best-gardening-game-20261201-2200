@@ -2,7 +2,7 @@
 // draw the garden, the HUD, the toolbar, and the screens.
 
 import {
-  CROPS, CROP_ORDER, DAY_SECONDS, FIELD, FONT, LAYOUT, PALETTE,
+  CROPS, CROP_ORDER, DAY_SECONDS, DUSK_START, FIELD, FONT, LAYOUT, PALETTE,
   TOTAL_DAYS, seasonBonus, seasonForDay,
 } from './config.js';
 import {
@@ -166,6 +166,86 @@ function drawCrop(ctx, crop, stage, cx, baseY, t, thirsty) {
   ctx.restore();
 }
 
+function drawButterfly(ctx, bf) {
+  const landed = bf.flower >= 0;
+  const flap = landed ? Math.sin(bf.t * 3) * 0.25 : Math.sin(bf.t * 18) * 0.9;
+  const s = bf.s;
+  ctx.save();
+  ctx.translate(bf.x, bf.y);
+  ctx.scale(s, s);
+  // Wings: orange upper, pale lower, fluttering around the body.
+  ctx.fillStyle = '#f08a1d';
+  ctx.save(); ctx.rotate(-0.5 - flap * 0.5);
+  ctx.beginPath(); ctx.ellipse(-5, -4, 7, 5, -0.4, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.save(); ctx.rotate(0.5 + flap * 0.5);
+  ctx.beginPath(); ctx.ellipse(5, -4, 7, 5, 0.4, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = '#fff3c4';
+  ctx.save(); ctx.rotate(-0.4 - flap * 0.4);
+  ctx.beginPath(); ctx.ellipse(-4, 3, 5, 3.5, -0.3, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.save(); ctx.rotate(0.4 + flap * 0.4);
+  ctx.beginPath(); ctx.ellipse(4, 3, 5, 3.5, 0.3, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  // Body + antennae.
+  ctx.strokeStyle = '#3a2a18';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(0, 6); ctx.stroke();
+  ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(0, -6); ctx.quadraticCurveTo(-3, -10, -5, -11); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, -6); ctx.quadraticCurveTo(3, -10, 5, -11); ctx.stroke();
+  ctx.restore();
+}
+
+function drawCat(ctx, cat, t) {
+  const { x, y } = cat;
+  const breathe = Math.sin(t * 1.2) * 1.5;
+  const tailSway = Math.sin(t * 0.9) * 4;
+  ctx.save();
+  ctx.translate(x, y);
+  // Tail, curled around the body, tip flicking.
+  ctx.strokeStyle = '#d97b2f';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(26, 2);
+  ctx.quadraticCurveTo(40, 6, 34 + tailSway, -6);
+  ctx.stroke();
+  ctx.fillStyle = '#e8821e';
+  circle(ctx, 34 + tailSway, -6, 3.5);
+  // Body: a curled loaf, tabby stripes.
+  ctx.fillStyle = '#e8821e';
+  ctx.beginPath(); ctx.ellipse(0, 0, 30, 17 + breathe, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#c96a2e';
+  ctx.lineWidth = 2.5;
+  for (const dx of [-16, -6, 4, 14]) {
+    ctx.beginPath(); ctx.moveTo(dx, -12); ctx.lineTo(dx + 2, 8); ctx.stroke();
+  }
+  // Head tucked against the body, ears up, eyes closed.
+  ctx.fillStyle = '#e8821e';
+  circle(ctx, -24, -8, 12);
+  ctx.beginPath(); ctx.moveTo(-34, -16); ctx.lineTo(-30, -26); ctx.lineTo(-25, -17); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-20, -18); ctx.lineTo(-16, -27); ctx.lineTo(-12, -17); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#f2a93b';
+  ctx.beginPath(); ctx.moveTo(-32, -17); ctx.lineTo(-30, -23); ctx.lineTo(-27, -18); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-19, -18); ctx.lineTo(-17, -24); ctx.lineTo(-14, -18); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#3a2a18';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.arc(-27, -8, 2.5, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+  ctx.beginPath(); ctx.arc(-19, -8, 2.5, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+  // Sleepy "z" drifting up.
+  const zp = (t * 0.35) % 1;
+  ctx.save();
+  ctx.globalAlpha = 0.9 * (1 - zp);
+  ctx.fillStyle = '#3a2a18';
+  ctx.font = `bold ${Math.round(11 + zp * 5)}px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('z', -24 + zp * 8, -26 - zp * 18);
+  ctx.restore();
+  ctx.restore();
+}
+
 function drawWeed(ctx, cx, baseY) {
   ctx.strokeStyle = '#2c6b2f';
   ctx.lineWidth = 3;
@@ -264,6 +344,34 @@ function drawCoin(ctx, x, y, r) {
   ctx.fillText('¢', x, y + 1);
 }
 
+function drawFeedBag(ctx, x, y, s = 1) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  // Burlap sack.
+  ctx.fillStyle = '#b98a4e';
+  ctx.beginPath();
+  ctx.moveTo(-12, -6);
+  ctx.quadraticCurveTo(-14, 12, -8, 14);
+  ctx.lineTo(8, 14);
+  ctx.quadraticCurveTo(14, 12, 12, -6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#a1763f';
+  ctx.fillRect(-12, -2, 24, 4);
+  // Tied top.
+  ctx.strokeStyle = '#8a5a33';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-10, -6); ctx.lineTo(10, -6); ctx.stroke();
+  // Sprout poking out.
+  ctx.strokeStyle = '#3f9e4d';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(0, -14); ctx.stroke();
+  leaf(ctx, 0, -14, 10, -0.7, '#3f9e4d');
+  leaf(ctx, 0, -14, 10, 0.7, '#3f9e4d');
+  ctx.restore();
+}
+
 export function render(ctx, g, input) {
   const W = FIELD.width;
   const H = FIELD.height;
@@ -299,8 +407,11 @@ export function render(ctx, g, input) {
   ctx.closePath();
   ctx.fill();
 
-  // Sun + clouds.
-  if (g.weather === 'sunny') drawSun(ctx, 1140, 96, t);
+  // Sun + clouds. Near dusk the sun sinks down the right edge (clear of
+  // the beds, so it stays visible) and the light turns golden.
+  const dayFrac = g.dayTime / DAY_SECONDS;
+  const sink = Math.max(0, (dayFrac - DUSK_START) / (1 - DUSK_START));
+  if (g.weather === 'sunny') drawSun(ctx, 1140 + sink * 60, 96 + sink * 280, t);
   else {
     ctx.fillStyle = 'rgba(120,130,150,0.25)';
     ctx.fillRect(0, 0, W, 150);
@@ -453,6 +564,21 @@ function renderGarden(ctx, g, t) {
     }
   }
 
+  // The garden cat naps on the grass strip, left of the beds.
+  if (g.mode === 'playing') drawCat(ctx, g.cat, t);
+  // Butterflies drift over the beds and rest on ripe sunflowers.
+  if (g.mode === 'playing') {
+    for (const bf of g.butterflies) drawButterfly(ctx, bf);
+  }
+
+  // Dusk tint: a warm wash over the garden as the day ends.
+  const dayFrac = g.dayTime / DAY_SECONDS;
+  if (dayFrac > DUSK_START) {
+    const a = ((dayFrac - DUSK_START) / (1 - DUSK_START)) * 0.2;
+    ctx.fillStyle = `rgba(255, 140, 60, ${a.toFixed(3)})`;
+    ctx.fillRect(0, LAYOUT.hudH, FIELD.width, FIELD.height - LAYOUT.hudH);
+  }
+
   // Rain overlay.
   if (g.weather === 'rain') {
     ctx.strokeStyle = 'rgba(140,190,235,0.5)';
@@ -497,7 +623,7 @@ function renderHud(ctx, g, t) {
   ctx.fillStyle = PALETTE.text;
   ctx.font = `bold 12px ${FONT}`;
   ctx.textAlign = 'left';
-  ctx.fillText('Season', calX, 16);
+  ctx.fillText('Season · forecast', calX, 16);
   for (let d = 1; d <= TOTAL_DAYS; d++) {
     const s = seasonForDay(d);
     const dx = calX + (d - 1) * 17;
@@ -512,6 +638,29 @@ function renderHud(ctx, g, t) {
       ctx.strokeStyle = 'rgba(255,255,255,0.9)';
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(dx + 2, 38); ctx.lineTo(dx + 10, 38); ctx.stroke();
+    }
+  }
+  // Forecast row: sun / rain for the next 7 days, under the same dots.
+  for (let d = g.day; d <= Math.min(TOTAL_DAYS, g.day + 6); d++) {
+    const dx = calX + (d - 1) * 17 + 6;
+    if (g.forecast[d] === 'rain') {
+      ctx.strokeStyle = '#4aa8e0';
+      ctx.lineWidth = 1.8;
+      for (const off of [-4, 0, 4]) {
+        ctx.beginPath(); ctx.moveTo(dx + off, 52); ctx.lineTo(dx + off - 1, 58); ctx.stroke();
+      }
+    } else {
+      ctx.fillStyle = '#ffcf4d';
+      circle(ctx, dx, 55, 4);
+      ctx.strokeStyle = '#e8a93b';
+      ctx.lineWidth = 1.4;
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2 + 0.4;
+        ctx.beginPath();
+        ctx.moveTo(dx + Math.cos(a) * 5.5, 55 + Math.sin(a) * 5.5);
+        ctx.lineTo(dx + Math.cos(a) * 7.5, 55 + Math.sin(a) * 7.5);
+        ctx.stroke();
+      }
     }
   }
 
@@ -541,7 +690,7 @@ function renderHud(ctx, g, t) {
 
   ctx.fillStyle = '#c96a2e';
   ctx.font = `bold 19px ${FONT}`;
-  ctx.fillText(`🧺 ${g.harvests}`, 1120, 26);
+  ctx.fillText(`🧺 ${g.harvests}${g.combo > 1 ? ` ×${g.combo}` : ''}`, 1120, 26);
   ctx.fillStyle = PALETTE.muted;
   ctx.font = `13px ${FONT}`;
   ctx.fillText(`score ${g.earned}`, 1120, 48);
@@ -597,11 +746,12 @@ function renderToolbar(ctx, g) {
     x += bw + 10;
   }
 
-  // Tool buttons: water, harvest, shovel.
+  // Tool buttons: water, harvest, shovel, feed.
   const tools = [
     { key: 'water', label: 'Water', hint: 'W' },
     { key: 'harvest', label: 'Harvest', hint: 'H' },
     { key: 'shovel', label: 'Shovel', hint: 'X' },
+    { key: 'fertiliser', label: 'Feed', hint: 'F · ¢6' },
   ];
   for (const tool of tools) {
     const sel = g.tool === tool.key;
@@ -615,6 +765,7 @@ function renderToolbar(ctx, g) {
     if (tool.key === 'water') drawWaterCan(ctx, x + 54, y + 40, 1.1);
     if (tool.key === 'harvest') drawHand(ctx, x + 54, y + 44, 1.1);
     if (tool.key === 'shovel') drawShovel(ctx, x + 54, y + 42, 1.1);
+    if (tool.key === 'fertiliser') drawFeedBag(ctx, x + 54, y + 40, 1.1);
     ctx.fillStyle = PALETTE.text;
     ctx.font = `bold 14px ${FONT}`;
     ctx.textAlign = 'center';
@@ -622,6 +773,15 @@ function renderToolbar(ctx, g) {
     ctx.fillStyle = PALETTE.muted;
     ctx.font = `11px ${FONT}`;
     ctx.fillText(`[${tool.hint}]`, x + 54, y + 24);
+    // Owned fertiliser bags, same badge style as the seed buttons.
+    if (tool.key === 'fertiliser') {
+      ctx.fillStyle = '#2f8f3a';
+      circle(ctx, x + 108 - 16, y + 24, 13);
+      ctx.fillStyle = '#fff';
+      ctx.font = `bold 14px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(String(g.fertiliser), x + 108 - 16, y + 25);
+    }
     x += 108 + 10;
   }
 
@@ -660,9 +820,12 @@ function renderTitle(ctx, g) {
   ctx.fillRect(0, 0, FIELD.width, FIELD.height);
   ctx.save();
   ctx.globalAlpha = 0.9;
+  // The crop row sways gently, like a breeze over the garden.
+  const swayX = Math.sin(g.time * 0.8) * 6;
+  const swayY = Math.cos(g.time * 0.6) * 3;
   for (let i = 0; i < 6; i++) {
     const crop = CROPS[CROP_ORDER[i % 4]];
-    drawCrop(ctx, crop, 3, 240 + i * 160, 640, 0, false);
+    drawCrop(ctx, crop, 3, 240 + i * 160 + swayX, 640 + swayY, 0, false);
   }
   ctx.restore();
 
@@ -689,7 +852,7 @@ function renderTitle(ctx, g) {
   ctx.fillStyle = PALETTE.text;
   ctx.font = `16px ${FONT}`;
   ctx.fillText('Click a seed to buy it, click a bed to plant.', 640, 340);
-  ctx.fillText('Water keeps crops growing — dry crops wait.', 640, 366);
+  ctx.fillText('Water keeps crops growing — dry crops wait. Feed (F) boosts one crop.', 640, 366);
   ctx.fillText('Harvest ripe crops for coins. Season favourites pay double.', 640, 392);
 
   const pulse = 0.65 + Math.sin(g.time * 3) * 0.35;
@@ -705,7 +868,7 @@ function renderTitle(ctx, g) {
 
   ctx.fillStyle = PALETTE.muted;
   ctx.font = `14px ${FONT}`;
-  ctx.fillText('Keys: 1–4 seeds · W water · H harvest · X shovel · Space end day · M mute', 640, 516);
+  ctx.fillText('Keys: 1–4 seeds · W water · H harvest · X shovel · F feed · Space end day · M mute', 640, 516);
   if (g.best > 0) {
     ctx.fillStyle = '#b8860b';
     ctx.font = `bold 16px ${FONT}`;
@@ -735,7 +898,10 @@ function renderSummary(ctx, g) {
 
   ctx.fillStyle = PALETTE.text;
   ctx.font = `19px ${FONT}`;
-  ctx.fillText(`Harvests: ${g.harvests}`, 640, 316);
+  const harvestLine = `Harvests: ${g.harvests}`
+    + (g.perfect > 0 ? ` · ★ ${g.perfect} perfect` : '')
+    + (g.bestCombo > 1 ? ` · best combo ×${g.bestCombo}` : '');
+  ctx.fillText(harvestLine, 640, 316);
   ctx.fillText(`Coins earned: ${g.earned}`, 640, 348);
   ctx.fillText(`Seeds planted: ${g.planted}`, 640, 380);
   ctx.fillText(`Score: ${g.earned}`, 640, 412);
@@ -781,6 +947,8 @@ function drawToolCursor(ctx, g, input, t) {
     drawHand(ctx, x, y, 1.0);
   } else if (g.tool === 'shovel') {
     drawShovel(ctx, x, y, 1.0);
+  } else if (g.tool === 'fertiliser') {
+    drawFeedBag(ctx, x, y, 1.0);
   }
   ctx.restore();
 }

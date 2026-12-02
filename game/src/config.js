@@ -23,6 +23,18 @@ export const WEED_EVERY = 22;
 
 export const START_COINS = 30;
 
+/** Fertiliser: one bag feeds one growing crop for an instant boost. */
+export const FERTILISER_PRICE = 6;
+export const FERTILISER_BOOST = 0.4;
+/** Moisture at harvest for a "Perfect" ★ crop (worth 1.5x). */
+export const PERFECT_MOISTURE = 70;
+export const PERFECT_MULTIPLIER = 1.5;
+/** Seconds between two harvests to keep a combo going; +2 coins per step. */
+export const COMBO_WINDOW = 3;
+export const COMBO_BONUS = 2;
+/** Dusk starts at this share of the day: sun sinks, light turns golden. */
+export const DUSK_START = 0.66;
+
 /** Layout: HUD on top, beds in the middle, toolbar at the bottom. */
 export const LAYOUT = {
   hudH: 64,
