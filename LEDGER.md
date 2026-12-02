@@ -43,7 +43,7 @@
 - `makefun check` (kit CLI, worktree): PASS competition_open, snapshot, license_osi, entrypoint; FAIL only transcripts_present (no --transcripts given — parent bundles them, same as v1.1); 5 submission-phase items resolve on GitHub push, same as v1.1. No regression vs v1.1.
 - Mock-judge v2 vs v1.1 (same criteria: screenshots + depth): v2 wins clearly — cover/play show the cat, a butterfly, the forecast strip and the Feed button with nothing lost from v1.1; end shows "★ 12 perfect · best combo ×5"; title explains Feed. Depth: fertiliser (economy choice), Perfect stars (skill reward), combo (speed reward), forecast (planning) are all real mechanics, all verified live. Verdict: HAND BACK v2 as the final — do not keep v1.1.
 - sha256 v2: config.js 7b331adb…, garden.js 5bba695b…, main.js d25ddf84…, render.js d05b998e…, shots.js fce27a93…, test-play.mjs (extended, dev tooling). Unchanged from v1.1: audio.js e2e9b8ec…, input.js f5e73d54…, random.js e0d43a13…, index.html 63eeff6a…, main.ts 9a3b423d…, serve.ts b5f1bd16…, vendor/makefun-game.ts dc671875… (= kit). Screenshots: 1-cover 6d90bb51…, 2-play 8da3181a…, 3-end d8af4833…, 4-title 0aef1ead…. Dossier: 919f3442….
-- Local commit: (filled below after git commit) — NOT yet pushed; parent pipeline mirrors + submits the final.
+- Local commit: b86cd19a8fbbcf4e157784b68d0b60bfeb1b60a6 — NOT yet pushed; parent pipeline mirrors + submits the final.
 
 ## Submission
 
