@@ -9,8 +9,7 @@ An original cozy gardening game: plant, water and harvest 4 crops across 21 days
 ## Run it
 
 ```sh
-node serve.ts
-# open http://localhost:8080
+node main.ts
 ```
 
 ---
