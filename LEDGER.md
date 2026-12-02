@@ -32,3 +32,11 @@
 - More life in the garden: butterflies landing on sunflowers, a cat napping by the beds, day/night tint shift near dusk.
 - Depth: fertiliser item (one-time growth boost), crop quality stars for perfectly watered harvests, a 7-day forecast strip on the calendar.
 - Polish: harvest combo counter when several crops are picked in quick succession, gentle camera sway on the title screen.
+
+## Submission
+
+- Submission: 01a236fe-149f-76c1-8378-e7061ec23bca
+- Commit: a88be9bbb0e6c7267b1bd264533d01bfbe59d738
+- Repo: https://github.com/lukmannurh/best-gardening-game-20261201-2200
+- Claim code: AF-0MD8T-RCJH0-SJGTA-3ANXS
+- Submitted: 2026-12-02T13:42:57.788Z (parent pipeline)
